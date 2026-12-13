@@ -6,7 +6,9 @@ import urllib.request
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
+CODIGOS = {404: "no_encontrado", 405: "metodo_no_permitido"}
 API_URL = os.environ.get("API_URL", "http://api:8000")
 app = FastAPI(title="Interfaz del servicio RAG de michis")
 
@@ -29,6 +31,16 @@ async def entrada_invalida(request, exc):
         },
         status_code=422,
     )
+
+@app.exception_handler(StarletteHTTPException)
+async def error_http(request, exc):
+    """Ruta inexistente o metodo no permitido, con el formato de la API."""
+    codigo = CODIGOS.get(exc.status_code, f"http_{exc.status_code}")
+    return JSONResponse(
+        {"codigo": codigo, "mensaje": str(exc.detail)},
+        status_code=exc.status_code,
+    )
+
 
 PAGINA = """<!doctype html>
 <meta charset="utf-8">
