@@ -5,8 +5,8 @@
 
 | Campo | Valor |
 |---|---|
-| Fecha (UTC) | 2026-12-13 19:08:04 |
-| Commit del código | 314c254 (sin cambios) |
+| Fecha (UTC) | 2026-12-13 19:25:51 |
+| Commit del código | e241a72 (sin cambios) |
 | Python | 3.10.12 |
 | Imágenes | ninguna (procesos uvicorn locales, sin contenedores) |
 
@@ -23,7 +23,7 @@
 ## Resultados
 
 - Escenarios: 18 de 18 cumplidos (por la interfaz; los de seguridad y errores del servicio, por la API).
-- Pruebas automáticas: 54 pasan, 0 fallan.
+- Pruebas automáticas: 114 pasan, 0 fallan.
 - Ajustes: 3 iteraciones, 3 conservadas (ver docs/bitacora_ajustes.md).
 
 | Escenario | Categoría | Resultado |
