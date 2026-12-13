@@ -8,8 +8,8 @@ Uso:
 Se ejecuta desde la raiz del repositorio. Con --con-docker, el propio
 verificador maneja los contenedores: parte con todo apagado (la prueba
 en frio y la demo necesitan los puertos libres), la fuente "stack" levanta
-y apaga la solucion, y se vuelve a levantar para "ejecucion" y
-"registro". Al terminar deja todo apagado.
+y apaga la solucion; luego "ejecucion" y
+"registro" corren contra la API simulada y la interfaz (la clase lo pide así). Al terminar deja todo apagado.
 """
 
 import datetime
@@ -19,6 +19,8 @@ import os
 import re
 import subprocess
 import sys
+import time
+import urllib.request
 import textwrap
 from pathlib import Path
 
@@ -26,6 +28,7 @@ from rubrica_gate3 import (
     CRITERIOS, ENTREGABLES, NO_COMPENSABLES, UMBRAL,
 )
 
+PROCESOS = []
 INFORME = Path("docs/gate3.md")
 TOPE_DE_UNA_FUENTE = 300
 PY = sys.executable
@@ -273,17 +276,48 @@ def bajar():
 
 
 def levantar():
-    """Vuelve a levantar la solucion; devuelve la causa si no pudo."""
-    r = subprocess.run(
-        ["docker", "compose", "up", "-d", "--build", "--wait",
-         "--wait-timeout", "120"],
-        capture_output=True, text=True, encoding="utf-8",
-        errors="replace",
-    )
-    if r.returncode == 0:
-        return ""
-    lineas = [x for x in (r.stdout + r.stderr).splitlines() if x.strip()]
-    return lineas[-1][:150] if lineas else "sin mensaje"
+    """Deja en marcha la API simulada (8001) y la interfaz (8080).
+
+    Los escenarios de la ejecucion eligen el servicio simulado con la
+    cabecera X-Escenario, que solo entiende servicio_simulado: los
+    contenedores llevan la API real y no la entienden. Por eso, tras la
+    fuente "stack" (que si prueba los contenedores), la ejecucion y el
+    registro corren contra el servicio simulado, como pide la clase.
+    Devuelve la causa si no pudo.
+    """
+    bajar()
+    env = dict(os.environ, API_URL="http://127.0.0.1:8001")
+    env["NO_PROXY"] = env["no_proxy"] = "127.0.0.1,localhost"
+    for orden, extra in (
+        ([PY, "-m", "uvicorn", "servicio_simulado:app_simulada",
+          "--port", "8001"], {}),
+        ([PY, "-m", "uvicorn", "main:app", "--app-dir", "interfaz",
+          "--port", "8080"], {}),
+    ):
+        PROCESOS.append(subprocess.Popen(
+            orden, env=env, stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        ))
+    for _ in range(60):
+        try:
+            for puerto in (8001, 8080):
+                urllib.request.urlopen(
+                    f"http://127.0.0.1:{puerto}/salud", timeout=2)
+            return ""
+        except OSError:
+            time.sleep(0.5)
+    return "la API simulada o la interfaz no respondieron"
+
+
+def apagar_simulado():
+    for proceso in PROCESOS:
+        proceso.terminate()
+    for proceso in PROCESOS:
+        try:
+            proceso.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            proceso.kill()
+    PROCESOS.clear()
 
 
 def correr_todas(con_docker):
@@ -294,6 +328,7 @@ def correr_todas(con_docker):
         _correr(con_docker, resultados, omitidas)
     finally:
         if con_docker:
+            apagar_simulado()
             bajar()
     return resultados, omitidas
 
