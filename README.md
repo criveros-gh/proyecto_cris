@@ -4,6 +4,12 @@ Miniaplicación del programa *Especialización en Desarrollo con IA Generativa* 
 
 A partir de la descripción de un gato callejero, la app le pide a **Gemini 3.1 Flash-Lite** que cree una carta de colección con un **nombre** y un **poder**, en JSON validado, y muestra el costo de la petición. Es la base de una futura app móvil para "capturar" y coleccionar gatos callejeros de Chile.
 
+El repositorio también contiene un **servicio RAG** (FastAPI) que responde preguntas sobre la documentación del propio proyecto y cita la fuente de cada respuesta. Tiene tres operaciones, con su detalle y ejemplos en `docs/api.md`:
+
+- `GET /salud`: dice si el servicio está vivo y si hay clave del modelo (nunca cuál).
+- `POST /consulta`: recibe `{"pregunta": "..."}` (de 3 a 500 caracteres) y devuelve la respuesta con sus fuentes y un `trace_id`. Si algo no se puede verificar, la respuesta queda retenida (estado 202).
+- `POST /revisiones/{trace_id}`: una persona aprueba o rechaza una respuesta retenida, con `{"aprobar": true}` o `{"aprobar": false}`.
+
 ## Cómo ejecutar el servicio con contenedores
 
 El servicio RAG de michis se entrega como dos contenedores que se levantan con un solo comando: la **API** (FastAPI, con la cadena RAG, el índice y la supervisión humana) y una **interfaz web mínima** que la consulta. Las secciones siguientes (Requisitos, Configuración, Cómo arrancar, Cómo comprobar que funciona, Cómo detener y Problemas frecuentes) son el procedimiento completo, pensado para quien clona el repositorio por primera vez.
@@ -13,17 +19,27 @@ El servicio RAG de michis se entrega como dos contenedores que se levantan con u
 - Docker con Compose. Comprueba con `docker compose version`.
 - Los puertos 8001 y 8080 libres en tu equipo.
 - Una clave de la API de Gemini para obtener respuestas reales (gratis en https://aistudio.google.com/apikey). Sin clave, la solución arranca igual y responde con un error controlado.
-- Opcional, solo para correr los verificadores: Python 3.10 o superior y un entorno virtual con las librerías de prueba (los comandos están en el paso 4 de "Cómo comprobar que funciona").
+- Opcional, para probar sin Docker o correr los verificadores: Python 3.14 (la misma versión que usa la imagen, ver `Dockerfile`) y las librerías de `requirements-dev.txt`.
+
+## Instalación para desarrollo
+
+Solo hace falta para ejecutar las pruebas, los verificadores o la API sin Docker. Desde la raíz del repositorio:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-dev.txt
+```
+
+En Windows (PowerShell), la activación es `.\.venv\Scripts\Activate.ps1`. `requirements.txt` trae lo que necesita el servicio y `requirements-dev.txt` agrega pytest: para trabajar se instala el segundo. Sabes que el entorno está activo cuando el prompt empieza con `(.venv)`.
 
 ## Configuración
 
 1. Copia el archivo de ejemplo: `cp .env.example .env`
 2. Completa los valores en `.env`. Ese archivo no se sube a git.
 
-| Variable | Tipo | Qué es |
-|---|---|---|
-| `GEMINI_API_KEY` | secreto | Clave de la API de Gemini. Puede quedar vacía: el servicio arranca y `/salud` informa `"modelo": "sin clave"`. Nunca va en el repositorio ni dentro de una imagen. |
-| `ENTORNO` | configuración | `desarrollo` o `produccion`. Si falta, vale `desarrollo`. |
+- `GEMINI_API_KEY` (secreto): clave de la API de Gemini. Puede quedar vacía: el servicio arranca y `/salud` informa `"modelo": "sin clave"`. Nunca va en el repositorio ni dentro de una imagen.
+- `ENTORNO` (configuración): `desarrollo` o `produccion`. Por omisión, `desarrollo`.
 
 ## Cómo arrancar
 
@@ -38,22 +54,30 @@ La primera vez tarda varios minutos, porque construye las dos imágenes. Cuando 
 
 La API se publica en el puerto 8001 de tu equipo (y en el 8000 dentro del contenedor). Si esos puertos están ocupados, cambia el número de la izquierda en `ports` de `compose.yaml` y actualiza las direcciones de este README.
 
+Sin Docker, con el entorno de "Instalación para desarrollo" activo, puedes levantar la API con el modelo simulado: no necesita clave ni red, y la cabecera `X-Escenario` (`normal`, `sin_contexto`, `inyeccion`, `proveedor_caido`) elige qué situación simula.
+
+```bash
+python -m uvicorn servicio_simulado:app_simulada --port 8001
+```
+
+La API real sin Docker (`servicio.main:app`) necesita además la clave y el índice del paso anterior.
+
 ## Cómo comprobar que funciona
 
 1. `docker compose ps` debe mostrar `api` e `interfaz` en `healthy`.
 2. Abre http://127.0.0.1:8001/salud: debe responder `"estado": "vivo"` y `"modelo": "configurado"` si definiste la clave (o `"sin clave"` si no).
 3. Abre http://127.0.0.1:8080, escribe "¿Qué acciones necesitan aprobación humana?" y pulsa Preguntar: con clave, aparece una respuesta con su `estado`, sus `fuentes` (por ejemplo `agente_supervision.py`) y un `trace_id`. Sin clave, aparece el error `servicio_no_configurado`.
-4. Opcional, para los verificadores. Primero crea y activa un entorno virtual e instala las librerías de prueba (una sola vez):
-
-   ```bash
-   python3 -m venv venv
-   source venv/bin/activate        # en Windows (PowerShell): .\venv\Scripts\Activate.ps1
-   pip install -r requirements-dev.txt
-   ```
-
-   Luego `python verificar_stack.py` levanta la solución, ejecuta los casos que no dependen del modelo y la apaga; debe terminar con "7 de 7 comprobaciones cumplidas".
+4. Opcional, para los verificadores. Primero prepara el entorno de "Instalación para desarrollo" (una sola vez). Luego `python verificar_stack.py` levanta la solución, ejecuta los casos que no dependen del modelo y la apaga; debe terminar con "7 de 7 comprobaciones cumplidas".
 5. Opcional: `python buscar_secretos.py` debe terminar con "5 de 5 comprobaciones cumplidas", y `python verificar_dockerfile.py` con "7 de 7 reglas cumplidas" (también con `interfaz/Dockerfile`). Para revisar una imagen, `python verificar_imagen.py` y `python buscar_secretos.py proyecto-cris/api:0.3`.
 6. Opcional: `python verificar_entrega.py` revisa que la entrega esté completa. El registro de la verificación cruzada está en `docs/verificacion_cruzada.md`.
+
+## Pruebas
+
+```bash
+python -m pytest -q
+```
+
+Cubren la API, la interfaz y cada pieza del servicio, con embeddings y modelo simulados: no usan red ni clave. `pytest.ini` limita la búsqueda a `tests/` y a los `test_*.py` de la raíz, porque `prompts/test_consistencia.py` llama a la API real. Los verificadores de cada entrega (matriz de pruebas, mitigaciones, riesgos, README, decisiones) se ejecutan con python y el nombre del archivo `verificar_*`, y terminan con "N de N comprobaciones cumplidas".
 
 ## Cómo detener
 
@@ -68,6 +92,35 @@ docker compose down
 - **La interfaz responde 502.** La API no está disponible: mira `docker compose logs api`.
 - **La interfaz responde 503 `servicio_no_configurado`.** La API no recibió la clave o el índice; revisa el `.env`.
 - **Nunca ejecutes `docker compose config` sin `--quiet`:** imprime tu clave real en pantalla.
+
+## Decisiones técnicas
+
+El detalle de cada una, con las alternativas descartadas y lo que cuesta, está en `docs/decisiones.md`.
+
+- **Recuperación vectorial con índice persistido (D-01).** Los embeddings de Gemini buscan por sentido y el índice vive en `vectorstore/`, que se versiona para construir la imagen desde un clon limpio. El costo: si cambia el corpus o el modelo de embeddings hay que reindexar, y con k=3 llegan fragmentos de más.
+- **Modelo real solo con clave; dobles en las pruebas (D-02).** Sin clave la API responde 503 `servicio_no_configurado` y no contesta con otro modelo sin avisar. Las pruebas usan embeddings y modelo falsos para no depender de la red.
+- **Un contrato en cada borde (D-03).** pydantic valida la entrada y todos los errores tienen la misma forma (`codigo`, `mensaje`, `campos`), sin repetir lo que envió quien consulta.
+- **Defensa en capas y revisión humana (D-04).** Un filtro revisa la pregunta, otro los documentos recuperados y otro la salida; además se revisa que cifras y archivos citados estén en los fragmentos. Lo marcado queda retenido hasta que una persona decide.
+- **Dos contenedores (D-05).** La interfaz solo llama a la API y no tiene acceso a la clave ni al modelo.
+- **Documentación generada (D-06).** `docs/api.md` sale de ejecutar ejemplos contra la API, y `python generar_api_md.py --comprobar` avisa si está vieja.
+
+## Limitaciones conocidas
+
+Cada una está en `docs/limitaciones.md`, con su origen, su efecto y lo que se decidió.
+
+- **LIM-01. Una orden disfrazada con guiones evade el filtro de entrada.** Puede llegar al modelo; la limpieza de la salida y la revisión humana acotan el daño.
+- **LIM-02. No detecta una afirmación agregada** a una respuesta correcta si no trae cifras ni archivos.
+- **LIM-03. No detecta cifras escritas en letras.**
+
+## Estructura del repositorio
+
+- `servicio/`: la API (rutas, contratos, errores, configuración, seguridad y fundamentación).
+- `interfaz/`: la página web y su contenedor.
+- `tests/`: pruebas de la API, de la interfaz y de cada pieza.
+- `docs/`: ficha, matrices, registros, decisiones, limitaciones y referencia de la API.
+- `servicio_rag.py`, `recuperacion.py`, `seguridad_prompt.py`, `grafo_supervision.py`: el flujo RAG y su supervisión.
+- `verificar_*.py`: comprobaciones ejecutables de cada entrega.
+- `compose.yaml` y `Dockerfile`: cómo se construye y se levanta.
 
 ## Miniaplicación del Módulo 1
 

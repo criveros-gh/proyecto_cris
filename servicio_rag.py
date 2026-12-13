@@ -27,6 +27,8 @@ from recuperacion import verificar_citas
 from registro_prompts import huella_prompt
 from registro_rag import calcular_costo, medir, resumen_error
 from seguridad_prompt import PLANTILLA_USUARIO, PROMPT_SISTEMA, construir_mensajes
+from servicio.fundamentacion import problemas_de_respaldo
+from servicio.seguridad import detectar_inyeccion, limpiar_salida
 
 SIN_CONTEXTO = "No tengo informacion suficiente y verificada para responder esto."
 PREGUNTA_VACIA = "Escribe una pregunta para poder buscar en la documentacion."
@@ -132,6 +134,9 @@ class ServicioRAG:
     def _consultar(self, pregunta, etapa):
         tiempos = {}
         lr.registrar_consulta_recibida(pregunta)
+        reglas_entrada = detectar_inyeccion(pregunta)   # solo nombres de regla, nunca el texto
+        if reglas_entrada:
+            evento("inyeccion_en_entrada", logging.WARNING, reglas=reglas_entrada)
         evento("prompt_activo", prompt_huella=HUELLA_PROMPT_ACTIVO,
                modelo=str(getattr(self.llm, "model", None) or getattr(self.llm, "model_name", None)))
 
@@ -167,7 +172,9 @@ class ServicioRAG:
         costo = calcular_costo(tokens, *self.tarifas) if (tokens and self.tarifas) else None
 
         etapa["actual"] = "verificacion_citas"
-        texto = _texto(salida.content)
+        texto, secretos_tapados = limpiar_salida(_texto(salida.content))
+        if secretos_tapados:
+            evento("secreto_en_salida", logging.WARNING, n_tapados=secretos_tapados)
         validas, invalidas = verificar_citas(texto, citas)
         fuentes = sorted(set(validas.values()))
         evento("citas_verificadas", n_validas=len(validas), n_invalidas=len(invalidas))
@@ -183,6 +190,14 @@ class ServicioRAG:
             motivos.append("sin_citas_validas")
         if invalidas:
             motivos.append("citas_invalidas")
+        if reglas_entrada:
+            motivos.append("inyeccion_en_entrada")
+        if secretos_tapados:
+            motivos.append("fuga_en_salida")
+        fragmentos = [(d.metadata.get("fuente", ""), d.page_content) for d in limpios]
+        # sin_respaldo ya lo cubre sin_citas_validas: aqui solo lo que agrega la fundamentacion
+        motivos += [p for p in problemas_de_respaldo(texto, fragmentos, (SIN_CONTEXTO,))
+                    if p != "sin_respaldo"]
 
         pie = "\n\nFuentes:\n" + "\n".join(f"[{n}] {f}" for n, f in sorted(validas.items()))
         propuesta = texto + (pie if validas else "")
