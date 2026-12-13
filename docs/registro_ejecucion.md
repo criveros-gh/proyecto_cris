@@ -5,8 +5,8 @@
 
 | Campo | Valor |
 |---|---|
-| Fecha (UTC) | 2026-12-13 19:36:06 |
-| Commit del código | b0fcaf1 (sin cambios) |
+| Fecha (UTC) | 2026-12-13 19:47:18 |
+| Commit del código | 8481e7b (sin cambios) |
 | Python | 3.10.12 |
 | Imágenes | ninguna (procesos uvicorn locales, sin contenedores) |
 
