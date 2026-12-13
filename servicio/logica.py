@@ -10,6 +10,8 @@ Reglas:
 """
 import threading
 
+from servicio.errores import ErrorServicio
+
 _servicio = None
 _cerrojo = threading.Lock()
 _pendientes = {}  # trace_id -> resultado de ServicioRAG en revision
@@ -37,7 +39,17 @@ def obtener_servicio():
     global _servicio
     with _cerrojo:
         if _servicio is None:
-            _servicio = _construir_real()
+            try:
+                _servicio = _construir_real()
+            except SystemExit as salida:  # falta la clave o el indice
+                raise ErrorServicio(
+                    503, "servicio_no_configurado",
+                    "El servicio no esta listo: revisa la clave y el indice.",
+                ) from salida
+            except Exception as error:
+                raise ErrorServicio(
+                    503, "servicio_no_disponible", "No se pudo iniciar el servicio."
+                ) from error
         return _servicio
 
 
@@ -45,6 +57,11 @@ def consultar(pregunta):
     """Devuelve (status_http, cuerpo) segun el estado de ServicioRAG."""
     resultado = obtener_servicio().consultar(pregunta)
     estado = resultado["estado"]
+    if estado == "error":
+        raise ErrorServicio(
+            503, "servicio_no_disponible",
+            "No pude responder en este momento. Intenta de nuevo mas tarde.",
+        )
     cuerpo = {
         "estado": estado,
         "respuesta": resultado["respuesta"],
