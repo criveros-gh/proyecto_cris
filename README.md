@@ -13,7 +13,7 @@ El servicio RAG de michis se entrega como dos contenedores que se levantan con u
 - Docker con Compose. Comprueba con `docker compose version`.
 - Los puertos 8001 y 8080 libres en tu equipo.
 - Una clave de la API de Gemini para obtener respuestas reales (gratis en https://aistudio.google.com/apikey). Sin clave, la solución arranca igual y responde con un error controlado.
-- Opcional, solo para correr los verificadores: Python 3.10 o superior y `pip install -r requirements-dev.txt` dentro de un entorno virtual.
+- Opcional, solo para correr los verificadores: Python 3.10 o superior y un entorno virtual con las librerías de prueba (los comandos están en el paso 4 de "Cómo comprobar que funciona").
 
 ## Configuración
 
@@ -43,7 +43,15 @@ La API se publica en el puerto 8001 de tu equipo (y en el 8000 dentro del conten
 1. `docker compose ps` debe mostrar `api` e `interfaz` en `healthy`.
 2. Abre http://127.0.0.1:8001/salud: debe responder `"estado": "vivo"` y `"modelo": "configurado"` si definiste la clave (o `"sin clave"` si no).
 3. Abre http://127.0.0.1:8080, escribe "¿Qué acciones necesitan aprobación humana?" y pulsa Preguntar: con clave, aparece una respuesta con su `estado`, sus `fuentes` (por ejemplo `agente_supervision.py`) y un `trace_id`. Sin clave, aparece el error `servicio_no_configurado`.
-4. Opcional, con el entorno virtual activado: `python verificar_stack.py` levanta la solución, ejecuta los casos que no dependen del modelo y la apaga; debe terminar con "7 de 7 comprobaciones cumplidas".
+4. Opcional, para los verificadores. Primero crea y activa un entorno virtual e instala las librerías de prueba (una sola vez):
+
+   ```bash
+   python3 -m venv venv
+   source venv/bin/activate        # en Windows (PowerShell): .\venv\Scripts\Activate.ps1
+   pip install -r requirements-dev.txt
+   ```
+
+   Luego `python verificar_stack.py` levanta la solución, ejecuta los casos que no dependen del modelo y la apaga; debe terminar con "7 de 7 comprobaciones cumplidas".
 5. Opcional: `python buscar_secretos.py` debe terminar con "5 de 5 comprobaciones cumplidas", y `python verificar_dockerfile.py` con "7 de 7 reglas cumplidas" (también con `interfaz/Dockerfile`). Para revisar una imagen, `python verificar_imagen.py` y `python buscar_secretos.py proyecto-cris/api:0.3`.
 6. Opcional: `python verificar_entrega.py` revisa que la entrega esté completa. El registro de la verificación cruzada está en `docs/verificacion_cruzada.md`.
 
