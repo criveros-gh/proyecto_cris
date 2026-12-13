@@ -79,6 +79,12 @@ python -m pytest -q
 
 Cubren la API, la interfaz y cada pieza del servicio, con embeddings y modelo simulados: no usan red ni clave. `pytest.ini` limita la búsqueda a `tests/` y a los `test_*.py` de la raíz, porque `prompts/test_consistencia.py` llama a la API real. Los verificadores de cada entrega (matriz de pruebas, mitigaciones, riesgos, README, decisiones) se ejecutan con python y el nombre del archivo `verificar_*`, y terminan con "N de N comprobaciones cumplidas".
 
+Para la defensa del Gate 3 hay tres comandos más, desde la raíz y con el entorno activo:
+
+- `python medir_guion.py`: mide el guion de `docs/defensa.md` (tiempo, cifras, identificadores, riesgos y que la demo coincida).
+- `python ensayo_demo.py`: ejecuta y cronometra los siete pasos de la demo (necesita los puertos 8001 y 8002 libres, así que antes `docker compose down`). Con `--respaldo` escribe `docs/demo_respaldo.md` y con `--comprobar` avisa si quedó viejo.
+- `python verificar_gate3.py`: reúne la evidencia de todo el proyecto y calcula el puntaje con la rúbrica de `rubrica_gate3.py`. Sin Docker el resultado es provisional; con `--con-docker` incluye los contenedores y con `--escribir` guarda el informe.
+
 ## Cómo detener
 
 ```bash
@@ -120,6 +126,7 @@ Cada una está en `docs/limitaciones.md`, con su origen, su efecto y lo que se d
 - `docs/`: ficha, matrices, registros, decisiones, limitaciones y referencia de la API.
 - `servicio_rag.py`, `recuperacion.py`, `seguridad_prompt.py`, `grafo_supervision.py`: el flujo RAG y su supervisión.
 - `verificar_*.py`: comprobaciones ejecutables de cada entrega.
+- `ensayo_demo.py`, `medir_guion.py`, `rubrica_gate3.py` y `verificar_gate3.py`: la demo, el guion y la evaluación del Gate 3.
 - `compose.yaml` y `Dockerfile`: cómo se construye y se levanta.
 
 ## Miniaplicación del Módulo 1

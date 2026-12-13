@@ -131,6 +131,12 @@ def puntaje(p, i):
     return p * i
 
 
+def residual(riesgo):
+    """Puntaje de lo que queda despues de mitigar (probabilidad por impacto)."""
+    r = riesgo["residual"]
+    return puntaje(r["probabilidad"], r["impacto"])
+
+
 def huella():
     texto = json.dumps(RIESGOS, sort_keys=True, ensure_ascii=True)
     return hashlib.sha256(texto.encode("utf-8")).hexdigest()[:12]
