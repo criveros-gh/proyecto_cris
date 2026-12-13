@@ -4,15 +4,74 @@ Miniaplicación del programa *Especialización en Desarrollo con IA Generativa* 
 
 A partir de la descripción de un gato callejero, la app le pide a **Gemini 3.1 Flash-Lite** que cree una carta de colección con un **nombre** y un **poder**, en JSON validado, y muestra el costo de la petición. Es la base de una futura app móvil para "capturar" y coleccionar gatos callejeros de Chile.
 
+## Cómo ejecutar el servicio con contenedores
+
+El servicio RAG de michis se entrega como dos contenedores que se levantan con un solo comando: la **API** (FastAPI, con la cadena RAG, el índice y la supervisión humana) y una **interfaz web mínima** que la consulta. Las secciones siguientes (Requisitos, Configuración, Cómo arrancar, Cómo comprobar que funciona, Cómo detener y Problemas frecuentes) son el procedimiento completo, pensado para quien clona el repositorio por primera vez.
+
 ## Requisitos
+
+- Docker con Compose. Comprueba con `docker compose version`.
+- Los puertos 8001 y 8080 libres en tu equipo.
+- Una clave de la API de Gemini para obtener respuestas reales (gratis en https://aistudio.google.com/apikey). Sin clave, la solución arranca igual y responde con un error controlado.
+- Opcional, solo para correr los verificadores: Python 3.10 o superior y `pip install -r requirements-dev.txt` dentro de un entorno virtual.
+
+## Configuración
+
+1. Copia el archivo de ejemplo: `cp .env.example .env`
+2. Completa los valores en `.env`. Ese archivo no se sube a git.
+
+| Variable | Tipo | Qué es |
+|---|---|---|
+| `GEMINI_API_KEY` | secreto | Clave de la API de Gemini. Puede quedar vacía: el servicio arranca y `/salud` informa `"modelo": "sin clave"`. Nunca va en el repositorio ni dentro de una imagen. |
+| `ENTORNO` | configuración | `desarrollo` o `produccion`. Si falta, vale `desarrollo`. |
+
+## Cómo arrancar
+
+```bash
+docker compose up -d --build
+```
+
+La primera vez tarda varios minutos, porque construye las dos imágenes. Cuando termine, la solución queda en estas direcciones:
+
+- API y su documentación interactiva: http://127.0.0.1:8001/docs
+- Interfaz web: http://127.0.0.1:8080
+
+La API se publica en el puerto 8001 de tu equipo (y en el 8000 dentro del contenedor). Si esos puertos están ocupados, cambia el número de la izquierda en `ports` de `compose.yaml` y actualiza las direcciones de este README.
+
+## Cómo comprobar que funciona
+
+1. `docker compose ps` debe mostrar `api` e `interfaz` en `healthy`.
+2. Abre http://127.0.0.1:8001/salud: debe responder `"estado": "vivo"` y `"modelo": "configurado"` si definiste la clave (o `"sin clave"` si no).
+3. Abre http://127.0.0.1:8080, escribe "¿Qué acciones necesitan aprobación humana?" y pulsa Preguntar: con clave, aparece una respuesta con su `estado`, sus `fuentes` (por ejemplo `agente_supervision.py`) y un `trace_id`. Sin clave, aparece el error `servicio_no_configurado`.
+4. Opcional, con el entorno virtual activado: `python verificar_stack.py` levanta la solución, ejecuta los casos que no dependen del modelo y la apaga; debe terminar con "7 de 7 comprobaciones cumplidas".
+5. Opcional: `python buscar_secretos.py` debe terminar con "5 de 5 comprobaciones cumplidas", y `python verificar_dockerfile.py` con "7 de 7 reglas cumplidas" (también con `interfaz/Dockerfile`). Para revisar una imagen, `python verificar_imagen.py` y `python buscar_secretos.py proyecto-cris/api:0.3`.
+6. Opcional: `python verificar_entrega.py` revisa que la entrega esté completa. El registro de la verificación cruzada está en `docs/verificacion_cruzada.md`.
+
+## Cómo detener
+
+```bash
+docker compose down
+```
+
+## Problemas frecuentes
+
+- **`Bind for 0.0.0.0:8001 failed: port is already allocated`** (o 8080). Otro programa usa el puerto. Detenlo o cambia el número de la izquierda en `ports` de `compose.yaml`.
+- **`/salud` dice `"sin clave"`.** Es normal si no definiste `GEMINI_API_KEY` en `.env`. Si la definiste después de arrancar, recrea los contenedores con `docker compose up -d`: las variables se fijan al crear el contenedor.
+- **La interfaz responde 502.** La API no está disponible: mira `docker compose logs api`.
+- **La interfaz responde 503 `servicio_no_configurado`.** La API no recibió la clave o el índice; revisa el `.env`.
+- **Nunca ejecutes `docker compose config` sin `--quiet`:** imprime tu clave real en pantalla.
+
+## Miniaplicación del Módulo 1
+
+### Requisitos de la miniaplicación
 
 - Python 3.10 o superior
 - Git
 - Una API key de Google Gemini (gratis en https://aistudio.google.com/apikey)
 
-## Instalación
+### Instalación
 
-### macOS / Linux / WSL
+#### macOS / Linux / WSL
 
 ```bash
 git clone https://github.com/criveros-gh/proyecto_cris.git
@@ -23,7 +82,7 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
-### Windows (PowerShell)
+#### Windows (PowerShell)
 
 ```powershell
 git clone https://github.com/criveros-gh/proyecto_cris.git
@@ -34,7 +93,7 @@ pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-### Configurar la API key
+#### Configurar la API key
 
 Abre el archivo `.env` que acabas de crear y reemplaza `tu_llave_aqui` por tu llave real:
 
@@ -44,7 +103,7 @@ GEMINI_API_KEY=tu_llave_real
 
 El `.env` está excluido en `.gitignore` y nunca se sube al repositorio.
 
-## Ejecución
+### Ejecución
 
 Con el entorno virtual activado, desde la carpeta del proyecto:
 
@@ -75,7 +134,7 @@ Proceso terminado sin errores.
 | `python3 prompts/test_consistencia.py` | Corre cada prompt del banco 3 veces y guarda cuántas respuestas fueron JSON válido en `prompts/registro_resultados.json` (Bloque 10) |
 | `python3 src/comparar_modelos.py` | Mide latencia, costo y calidad del modelo (Bloque 9). Tarda unos 2–3 minutos por las pausas para no chocar con el límite de uso |
 
-## Estructura
+### Estructura
 
 ```
 main.py                    punto de entrada de la miniaplicación
@@ -91,7 +150,7 @@ docs/evidencia_peticion_autenticada.md  primera petición autenticada (Bloque 4)
 tests/                     pruebas (Módulo 2)
 ```
 
-## Manejo de errores
+### Manejo de errores
 
 El módulo no se cae con un `Traceback` ante los errores esperables; muestra un mensaje claro cuando:
 
@@ -101,7 +160,7 @@ El módulo no se cae con un `Traceback` ante los errores esperables; muestra un 
 - Gemini responde con un error (401 llave inválida, 429 límite de uso, 503 alta demanda),
 - la respuesta no es JSON o no trae las claves esperadas.
 
-## Banco de prompts: resultado de la validación
+### Banco de prompts: resultado de la validación
 
 | Prompt | Respuestas JSON válidas |
 |---|---|
@@ -118,13 +177,13 @@ Además de la miniaplicación, el repositorio contiene un **servicio RAG** que r
 Con el entorno virtual activado y el `.env` con `GEMINI_API_KEY` (ver Instalación):
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 python verificar_entorno.py          # revisa Python, paquetes, clave e índice (no imprime la clave)
 python indexar_corpus.py             # UNA vez: crea el índice persistido en vectorstore/
 python servicio_rag.py "¿Qué acciones necesitan aprobación humana?"
 ```
 
-El índice se persiste en `vectorstore/` (no se sube a Git) y el servicio **nunca reindexa al consultar**: solo se reconecta. Si cambia el corpus, el tamaño de chunk o el modelo de embeddings, hay que volver a correr `python indexar_corpus.py`. Para agregar o borrar un solo documento sin reindexar todo: `agregar_documento` / `borrar_documento` (Bloque 25).
+El índice se persiste en `vectorstore/` (se sube a Git para que la imagen de Docker se construya desde un clon limpio) y el servicio **nunca reindexa al consultar**: solo se reconecta. Si cambia el corpus, el tamaño de chunk o el modelo de embeddings, hay que volver a correr `python indexar_corpus.py`. Para agregar o borrar un solo documento sin reindexar todo: `agregar_documento` / `borrar_documento` (Bloque 25).
 
 Salida esperada (cambian `trace_id`, tiempos y texto): una línea JSON por evento y al final
 
