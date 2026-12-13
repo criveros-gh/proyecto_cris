@@ -4,7 +4,7 @@ import time
 
 import httpx2
 
-from casos import CASOS, ejecutar_caso
+from casos import CASOS_SIN_MODELO, ejecutar_caso
 
 IMAGEN = sys.argv[1] if len(sys.argv) > 1 else "asistente-soporte:0.2"
 NOMBRE = "verificacion-imagen"
@@ -14,9 +14,7 @@ BASE = f"http://127.0.0.1:{PUERTO}"
 # Adaptacion: el contenedor lleva el servicio REAL y todavia no recibe la clave
 # de Gemini (eso es el bloque 38). Por eso solo se ejecutan los casos que no
 # dependen del modelo ni de un escenario simulado: validaciones, rutas y salud.
-CASOS_DEL_CONTENEDOR = [
-    c for c in CASOS if "escenario" not in c and c["id"] != "V-01"
-]
+CASOS_DEL_CONTENEDOR = CASOS_SIN_MODELO
 
 
 def docker(*args):

@@ -1,0 +1,23 @@
+name: proyecto-cris
+
+services:
+  api:
+    build: .
+    image: proyecto-cris/api:0.3
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      ENTORNO: ${ENTORNO:-desarrollo}
+    ports:
+      # 8001 en tu equipo -> 8000 dentro del contenedor (el 8000 suele estar ocupado)
+      - "8001:8000"
+
+  interfaz:
+    build: ./interfaz
+    image: proyecto-cris/interfaz:0.1
+    environment:
+      API_URL: http://api:8000
+    ports:
+      - "8080:8000"
+    depends_on:
+      api:
+        condition: service_healthy

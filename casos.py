@@ -61,6 +61,12 @@ CASOS = [
      "json": {"pregunta": PREGUNTA}, "estado": 500, "contiene": "error_interno"},
 ]
 
+# Casos que no dependen del modelo ni de un escenario simulado: son los que
+# se pueden ejecutar contra el servicio real en contenedor, con o sin clave.
+CASOS_SIN_MODELO = [
+    c for c in CASOS if "escenario" not in c and c["id"] != "V-01"
+]
+
 # Texto que nunca debe aparecer en una respuesta (detalles internos)
 PROHIBIDOS = ("Traceback", "secreto", "ana.perez")
 
