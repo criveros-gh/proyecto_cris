@@ -1,0 +1,12 @@
+.git
+.venv
+.venv-viejo
+venv
+__pycache__
+*.pyc
+.env
+tests
+docs
+_adelanto_B34-B36
+logs
+.pytest_cache
