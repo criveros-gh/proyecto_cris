@@ -1,0 +1,8 @@
+# Bitácora de ajustes
+
+Cada fila se anotó al terminar su iteración, con las cifras medidas en ese momento.
+Medición: `python ejecutar_escenarios.py` contra la API simulada y la interfaz (ver la cabecera de `ejecutar_escenarios.py`).
+
+| Iteración | Qué falló | Palanca | Cambio | Antes | Después | Decisión |
+|---|---|---|---|---|---|---|
+| 1 | E-13: la interfaz sin el parámetro `texto` responde `{"detail": ...}`, no el formato uniforme | componente (interfaz) | agregar un manejador de `RequestValidationError` en `interfaz/main.py` | 12 de 15 | 13 de 15 | conservar |

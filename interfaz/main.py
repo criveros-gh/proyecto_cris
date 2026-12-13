@@ -4,10 +4,31 @@ import urllib.error
 import urllib.request
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse
 
 API_URL = os.environ.get("API_URL", "http://api:8000")
 app = FastAPI(title="Interfaz del servicio RAG de michis")
+
+
+@app.exception_handler(RequestValidationError)
+async def entrada_invalida(request, exc):
+    """Mismo formato de error que la API: codigo, mensaje y campos."""
+    campos = [
+        {
+            "campo": ".".join(str(p) for p in e["loc"][1:]) or "peticion",
+            "problema": e["msg"],
+        }
+        for e in exc.errors()
+    ]
+    return JSONResponse(
+        {
+            "codigo": "entrada_invalida",
+            "mensaje": "La peticion no cumple el formato esperado.",
+            "campos": campos,
+        },
+        status_code=422,
+    )
 
 PAGINA = """<!doctype html>
 <meta charset="utf-8">
