@@ -7,7 +7,7 @@ from typing import Annotated
 
 from fastapi import FastAPI, HTTPException, Path, Response
 
-from servicio import logica
+from servicio import config, logica
 from servicio.errores import registrar
 from servicio.esquemas import (
     ConsultaEntrada,
@@ -33,8 +33,13 @@ ERRORES = {
 
 @app.get("/salud", tags=["sistema"], summary="Comprobar el servicio")
 def salud():
-    """Vivo, sin tocar el modelo ni el indice."""
-    return {"estado": "vivo"}
+    """Vivo, sin tocar el modelo ni el indice. Dice si hay clave, nunca cual."""
+    modelo = "configurado" if config.modelo_configurado() else "sin clave"
+    return {
+        "estado": "vivo",
+        "entorno": config.entorno(),
+        "modelo": modelo,
+    }
 
 
 @app.post(
