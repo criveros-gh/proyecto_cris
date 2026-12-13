@@ -2,7 +2,7 @@ import json
 
 from cliente import consultar_modelo
 from metricas import calcular_metricas, resumir_metricas
-from pipeline_texto import CASOS
+from casos_evaluacion import CASOS_EVALUACION
 
 
 def generar_resultados(
@@ -27,7 +27,7 @@ def generar_resultados(
 
 
 if __name__ == "__main__":
-    resultados = generar_resultados(CASOS)
+    resultados = generar_resultados(CASOS_EVALUACION)
     print(resumir_metricas(resultados))
 
     peores_casos = sorted(resultados, key=lambda r: r["f1"])
