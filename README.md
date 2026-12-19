@@ -1,5 +1,26 @@
 # App de michis — miniaplicación del Módulo 1 (Gate 1)
 
+## Para el profesor: cómo copiar y revisar este repositorio
+
+**Guía de 2 páginas (PDF): [docs/guia_para_el_profesor.pdf](docs/guia_para_el_profesor.pdf).** Explica de qué trata el proyecto, hasta dónde llega esta entrega y los pasos para levantarlo en su equipo. Reemplaza al video de la entrega.
+
+Resumen, con Git y Docker (con Compose) instalados y los puertos 8001 y 8080 libres:
+
+```bash
+git clone https://github.com/criveros-gh/proyecto_cris.git
+cd proyecto_cris
+cp .env.example .env
+docker compose up -d --build
+```
+
+Cuando termine (la primera vez tarda unos minutos), abra la interfaz en http://127.0.0.1:8080 y la API con su documentación en http://127.0.0.1:8001/docs. Para detener todo: `docker compose down`.
+
+- **No necesita ninguna clave para revisarlo.** Sin `GEMINI_API_KEY` en el `.env`, el servicio arranca igual y responde el error controlado `servicio_no_configurado`: es el resultado esperado. Con una clave propia (gratis en https://aistudio.google.com/apikey) responde con el modelo real.
+- **Alcance actual.** En esta versión el gato entra como descripción en texto. El flujo completo pensado para la app, con foto del gato, está en `docs/diagrama_arquitectura_gamecat.png`; recibir la foto directamente queda fuera de esta entrega.
+- El procedimiento completo (requisitos, configuración, comprobación, pruebas y problemas frecuentes) está más abajo en este mismo README.
+
+## Sobre el proyecto
+
 Miniaplicación del programa *Especialización en Desarrollo con IA Generativa* (Skillnest / Accenture).
 
 A partir de la descripción de un gato callejero, la app le pide a **Gemini 3.1 Flash-Lite** que cree una carta de colección con un **nombre** y un **poder**, en JSON validado, y muestra el costo de la petición. Es la base de una futura app móvil para "capturar" y coleccionar gatos callejeros de Chile.
